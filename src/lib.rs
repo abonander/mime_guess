@@ -376,7 +376,13 @@ pub fn get_mime_type_str(search_ext: &str) -> Option<&'static str> {
 /// If the sub-level of the MIME type is a wildcard, returns all extensions for the top-level.
 #[cfg(feature = "rev-mappings")]
 pub fn get_mime_extensions(mime: &Mime) -> Option<&'static [&'static str]> {
-    get_extensions(mime.type_().as_ref(), mime.subtype().as_ref())
+    match mime.suffix() {
+        Some(suffix) => {
+            let subtype = format!("{}+{}", mime.subtype().as_ref(), suffix.as_ref());
+            get_extensions(mime.type_().as_ref(), &subtype)
+        }
+        None => get_extensions(mime.type_().as_ref(), mime.subtype().as_ref()),
+    }
 }
 
 /// Get a list of known extensions for a MIME type string.
@@ -433,6 +439,8 @@ mod tests {
     include!("mime_types.rs");
 
     use super::{expect_mime, from_ext, from_path, get_mime_extensions_str};
+    #[cfg(feature = "rev-mappings")]
+    use super::get_mime_extensions;
     #[allow(deprecated, unused_imports)]
     use std::ascii::AsciiExt;
 
@@ -525,6 +533,13 @@ mod tests {
                 n_ext
             );
         }
+    }
+
+    #[cfg(feature = "rev-mappings")]
+    #[test]
+    fn test_get_mime_extensions_with_suffix() {
+        let mime = "image/svg+xml".parse().unwrap();
+        assert_eq!(get_mime_extensions(&mime), Some(&["svg", "svgz"][..]));
     }
 
     #[test]
